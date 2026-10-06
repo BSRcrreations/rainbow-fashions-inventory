@@ -89,6 +89,7 @@ aside .bg-primary-700 > .border-t > button {
   * { border-color: rgb(var(--color-border)); }
   body { margin: 0; min-width: 320px; background: rgb(var(--color-background)); }
   button, input, select, textarea { font: inherit; }
+  button, [role="button"], input, select, textarea { min-height: 2.75rem; }
   button, a, input, select, textarea { transition-duration: var(--motion-fast); }
   ::selection { background: rgb(var(--color-primary-200)); color: rgb(var(--color-primary-900)); }
 }
@@ -99,7 +100,7 @@ aside .bg-primary-700 > .border-t > button {
   }
 
   .ds-surface {
-    @apply rounded-lg border border-border bg-surface shadow-sm;
+    @apply rounded-xl border border-border bg-surface shadow-sm;
   }
 
   .ds-card {
@@ -141,6 +142,21 @@ aside .bg-primary-700 > .border-t > button {
 
   .ds-badge { @apply inline-flex items-center rounded-md px-2 py-1 text-xs font-semibold; }
   .ds-empty { @apply grid place-items-center px-4 py-12 text-center; }
+
+  .btn-primary { @apply focus-ring inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary-700 px-5 text-sm font-semibold text-white shadow-sm hover:bg-primary-800 disabled:pointer-events-none disabled:opacity-50; }
+  .btn-secondary { @apply focus-ring inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border bg-surface px-5 text-sm font-semibold text-slate-700 shadow-sm hover:border-slate-300 hover:bg-surface-subtle disabled:pointer-events-none disabled:opacity-50; }
+  .status-panel { @apply rounded-xl border px-4 py-3 text-sm font-medium; }
+  .status-panel-success { @apply status-panel border-emerald-200 bg-emerald-50 text-emerald-900; }
+  .status-panel-warning { @apply status-panel border-amber-200 bg-amber-50 text-amber-950; }
+  .status-panel-danger { @apply status-panel border-rose-200 bg-rose-50 text-rose-900; }
+}
+
+@media (max-width: 639px) {
+  .ds-table-mobile thead { display: none; }
+  .ds-table-mobile, .ds-table-mobile tbody, .ds-table-mobile tr, .ds-table-mobile td { display: block; width: 100%; }
+  .ds-table-mobile tr { padding: 0.75rem 1rem; border-bottom: 1px solid rgb(var(--color-border)); }
+  .ds-table-mobile td { display: flex; min-height: 2.25rem; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.3rem 0; text-align: right; }
+  .ds-table-mobile td::before { content: attr(data-label); flex: 0 0 42%; text-align: left; font-size: 0.75rem; font-weight: 700; color: rgb(var(--color-muted)); }
 }
 
 main table thead {
