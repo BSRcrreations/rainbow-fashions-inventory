@@ -304,7 +304,7 @@ describe("Current Sale cart panel", () => {
     expect(markup).toContain("overflow-y-auto");
     expect(markup).toContain("Softa Padded Bra");
     expect(markup).toContain("Brand: WithIn");
-    expect(markup).toContain("Bras · Size: 34 · Colour: Assorted");
+    expect(markup.replace(/<[^>]*>/g, "")).toContain("Bras · Size: 34 · Colour: Assorted");
     expect(markup).toContain("Barcode: 8906000000001");
     expect(markup).toContain("MRP ₹395.00 · ₹395.00 × 3");
     expect(markup).toContain("Available stock: 8 · Stock after sale: 5");
@@ -327,8 +327,8 @@ describe("Current Sale cart panel", () => {
     expect(markup).toContain("Address / Notes");
     expect(markup).toContain("Cash");
     expect(markup).toContain("UPI");
-    expect(markup).toContain(">Card<");
-    expect(markup).toContain(">Bank<");
+    expect(markup).not.toContain(">Card<");
+    expect(markup).not.toContain(">Bank<");
     expect(markup).not.toContain("Save Bill");
     expect(markup).not.toContain("Save &amp; Print Bill");
   });
@@ -340,5 +340,13 @@ describe("Current Sale cart panel", () => {
     expect(markup).not.toContain("Discount value");
     expect(markup).not.toContain(">5%<");
     expect(markup).not.toContain(">10%<");
+  });
+});
+
+describe("persistent bill access", () => {
+  it("shows a total with checkout even when the cart is empty", () => {
+    const markup = renderToStaticMarkup(<CompactCartPreview cart={[]} onCheckout={() => {}} onChangeQuantity={() => {}} onRemove={() => {}} onClear={() => {}} />);
+    expect(markup).toContain('Total');
+    expect(markup).toContain('Checkout');
   });
 });

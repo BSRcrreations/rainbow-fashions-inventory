@@ -1,0 +1,4 @@
+export default function PaymentChoices({ value, onChange, legacy = false }: { value: string; onChange: (value: string) => void; legacy?: boolean }) {
+  const retired = value !== "CASH" && value !== "UPI";
+  return <div><div role="group" aria-label="Payment method" className="grid grid-cols-2 gap-3">{["CASH", "UPI"].map(mode => <button key={mode} type="button" aria-pressed={value === mode} onClick={() => onChange(mode)} className={`focus-ring min-h-12 rounded-xl border px-4 font-bold ${value === mode ? "border-teal-700 bg-teal-700 text-white" : "border-slate-300 bg-white text-slate-800"}`}>{mode === "CASH" ? "Cash" : "UPI"}</button>)}</div>{retired && <p role="status" className="mt-2 text-sm text-amber-900">{legacy ? `Historical method retained: ${value}. Changing the selection changes the recorded method.` : `Saved method ${value} is no longer available for new payments. Choose Cash or UPI.`}</p>}</div>;
+}

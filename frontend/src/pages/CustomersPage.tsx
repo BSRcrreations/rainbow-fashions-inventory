@@ -1,3 +1,4 @@
+import PaymentChoices from "../components/PaymentChoices";
 import { FormEvent, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CreditCard, Plus, Search, UserRound } from "lucide-react";
@@ -108,7 +109,7 @@ export default function CustomersPage() {
               <form onSubmit={submitPayment} className="mt-4 grid gap-3 border-t border-line pt-4">
                 <div className="flex items-center gap-2 text-sm font-semibold"><CreditCard size={16} /> Record collection</div>
                 <input required className="form-input" placeholder="Amount" type="number" min="1" value={paymentForm.amount} onChange={(event) => setPaymentForm({ ...paymentForm, amount: event.target.value })} />
-                <select className="form-input" value={paymentForm.payment_mode} onChange={(event) => setPaymentForm({ ...paymentForm, payment_mode: event.target.value })}><option>UPI</option><option>CASH</option><option>BANK</option><option>CARD</option></select>
+                <PaymentChoices value={paymentForm.payment_mode} onChange={value => setPaymentForm({ ...paymentForm, payment_mode: value })} />
                 <input className="form-input" placeholder="Reference" value={paymentForm.reference} onChange={(event) => setPaymentForm({ ...paymentForm, reference: event.target.value })} />
                 <Button type="submit">Save collection</Button>
               </form>

@@ -1,3 +1,4 @@
+import PaymentChoices from "../components/PaymentChoices";
 import { FormEvent, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, ReceiptIndianRupee } from "lucide-react";
@@ -76,7 +77,7 @@ export default function ExpensesPage() {
               <input required className="form-input" placeholder="Title" value={expenseForm.title} onChange={(event) => setExpenseForm({ ...expenseForm, title: event.target.value })} />
               <input className="form-input" placeholder="Vendor" value={expenseForm.vendor} onChange={(event) => setExpenseForm({ ...expenseForm, vendor: event.target.value })} />
               <input required className="form-input" placeholder="Amount" type="number" min="1" value={expenseForm.amount} onChange={(event) => setExpenseForm({ ...expenseForm, amount: event.target.value })} />
-              <select className="form-input" value={expenseForm.payment_mode} onChange={(event) => setExpenseForm({ ...expenseForm, payment_mode: event.target.value })}><option>CASH</option><option>UPI</option><option>BANK</option><option>CARD</option></select>
+              <PaymentChoices value={expenseForm.payment_mode} onChange={value => setExpenseForm({ ...expenseForm, payment_mode: value })} />
               <input className="form-input" placeholder="Reference" value={expenseForm.reference} onChange={(event) => setExpenseForm({ ...expenseForm, reference: event.target.value })} />
             </div>
           </form>

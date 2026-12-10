@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from app.core.payment_policy import require_routine_payment
+
 from typing import Optional
 from uuid import UUID
 
@@ -51,6 +53,7 @@ def delete_customer(customer_id: UUID, db: Session = Depends(get_db), current_us
 
 @router.post("/{customer_id}/payments", response_model=CustomerDetailRead, status_code=status.HTTP_201_CREATED)
 def add_customer_payment(customer_id: UUID, payload: CustomerPaymentCreate, db: Session = Depends(get_db), current_user: User = Depends(require_cashier)):
+    require_routine_payment(payload.payment_mode)
     return CustomerService(db).add_payment(customer_id, payload, current_user)
 
 

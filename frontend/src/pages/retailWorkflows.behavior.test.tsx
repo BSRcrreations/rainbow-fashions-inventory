@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -14,21 +14,19 @@ vi.mock("../hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "operator", s
 vi.mock("../api/client", () => ({ api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }));
 vi.mock("../hooks/useStoreSettings", () => ({ useStoreSettings: () => ({ data: { name: "Test Store", timezone: "Asia/Kolkata", receipt: { width_mm: 58, margin_mm: 2, copies: 2, show_gst: true, thank_you: "Visit again" } } }) }));
 const key = draftKey(user, "quick-stock");
-const draft = { sessionId: "session-1", documentId: "session-1", confirming: true, rows: [{ product: { name: "Cotton Leggings", product_id: "p1" }, variant: { variant_id: "large", size: "L", color: "Black" }, quantity: 3, cost: "10", price: "20" }], supplierId: "", supplierName: "", date: "2026-09-10", invoice: "", notes: "", payment: "CASH", paid: "0" };
+const draft = { sessionId: "session-1", documentId: "session-1", confirming: true, rows: [{ product: { name: "Cotton Leggings", product_id: "p1" }, variant: { variant_id: "large", size: "L", color: "Black", available_stock: 12 }, quantity: 3, cost: "10", price: "20" }], supplierId: "", supplierName: "", date: "2026-09-10", invoice: "", notes: "", payment: "CASH", paid: "0" };
 beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); vi.mocked(api.get).mockResolvedValue([]); });
 afterEach(cleanup);
 function quick() { return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><QuickEntryPage /></MemoryRouter></QueryClientProvider>); }
 it("recovers an uncertain stock confirmation after refresh, locks rows, and retries the original document", async () => {
-  const actions = userEvent.setup(); writeDraft(key, draft); vi.mocked(api.post).mockRejectedValueOnce(new Error("Connection lost")).mockResolvedValueOnce({ status: "CONFIRMED" });
-  let view = quick(); await actions.click(screen.getByRole("button", { name: "Continue" }));
+  const actions = userEvent.setup(); writeDraft(key, draft); vi.mocked(api.post).mockRejectedValueOnce(new Error("Connection lost")).mockResolvedValueOnce({ status: "CONFIRMED", items: [{ product_id: "p1", base_quantity: 3 }] });
+  let view = quick(); await actions.click(screen.getByRole("button", { name: "Continue Stock Entry" }));
   expect((screen.getByRole("button", { name: "Remove" }) as HTMLButtonElement).disabled).toBe(true);
   await actions.click(screen.getByRole("button", { name: "Save Stock" }));
-  await actions.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save Stock" }));
   await screen.findByText("Connection lost"); view.unmount();
-  view = quick(); await actions.click(screen.getByRole("button", { name: "Continue" }));
+  view = quick(); await actions.click(screen.getByRole("button", { name: "Continue Stock Entry" }));
   await actions.click(screen.getByRole("button", { name: "Save Stock" }));
-  await actions.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save Stock" }));
-  await screen.findByText("Stock saved. Stock history is updated.");
+  await screen.findByText("Stock added successfully");
   expect(vi.mocked(api.post).mock.calls.map((call) => call[0])).toEqual(["/stock-scan/sessions/session-1/confirm", "/stock-scan/sessions/session-1/confirm"]);
   await waitFor(() => expect(readDraft(key, draft).rows).toHaveLength(0)); view.unmount();
 });

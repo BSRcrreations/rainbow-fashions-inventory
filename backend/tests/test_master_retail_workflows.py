@@ -147,8 +147,12 @@ def test_sale_void_restores_once(shop):
 
 
 def test_day_closing_persist_approve_and_audit_are_store_scoped(shop):
-    stock(shop); db,owner,_,_=shop; sale(shop)
-    service=OperationsService(db); day=datetime.now(timezone.utc).astimezone().date()
+    stock(shop)
+    db, owner, _, _ = shop
+    bill = sale(shop)
+    service = OperationsService(db)
+    from zoneinfo import ZoneInfo
+    day = bill.sale_date.astimezone(ZoneInfo(service.settings(owner).timezone)).date()
     payload=DayClosingCreate(business_date=day,opening_cash=100,actual_cash=120)
     closing=service.submit_closing(payload,owner,"closing-test")
     assert closing.expected_cash==120 and closing.difference==0
@@ -536,3 +540,95 @@ def test_invoice_upload_process_and_review_materialize_lines_without_posting(sho
     assert result.purchase.items[0].size=='M'
     assert PurchaseService(db).create_from_document(job.id,owner).purchase.id==result.purchase.id
     assert product.current_stock==0 and db.query(StockHistory).filter_by(store_id=owner.store_id).count()==0
+
+
+@pytest.mark.parametrize("zone", ["Asia/Kolkata", "UTC", "Europe/Berlin"])
+def test_closing_cash_components_dates_store_scope_and_retries(shop, zone):
+    from datetime import date
+    from app.models.customer import Customer, CustomerPayment
+    from app.models.supplier import Supplier, SupplierPayment
+    from app.models.expense import Expense, ExpenseCategory
+    from app.models.enums import SaleStatus
+    from app.services.operations_service import business_day_bounds
+
+    db, owner, _, _ = shop
+    stock(shop, 40)
+    service = OperationsService(db)
+    settings = service.settings(owner).model_copy(update={"timezone": zone})
+    service.save_settings(settings, owner, "closing-timezone")
+    day = date(2020, 6, 15)
+    start, end = business_day_bounds(day, zone)
+    inside = start + timedelta(hours=12)
+    # The start is inclusive and the following midnight is exclusive.
+    for moment, mode, status in [
+        (start, "CASH", SaleStatus.COMPLETED),
+        (end - timedelta(microseconds=1), "CASH", SaleStatus.EDITED),
+        (inside, "CASH", SaleStatus.PARTIALLY_RETURNED),
+        (inside, "CASH", SaleStatus.RETURNED),
+        (start - timedelta(microseconds=1), "CASH", SaleStatus.COMPLETED),
+        (end, "CASH", SaleStatus.COMPLETED),
+        (inside, "CASH", SaleStatus.VOIDED),
+        (inside, "UPI", SaleStatus.COMPLETED),
+        (inside, "CARD", SaleStatus.COMPLETED),
+        (inside, "BANK", SaleStatus.COMPLETED),
+        (inside, "CREDIT", SaleStatus.COMPLETED),
+    ]:
+        bill = sale(shop, sale_date=moment)
+        bill.payment_mode, bill.status = mode, status
+    customer = Customer(store_id=owner.store_id, name="Closing account")
+    supplier = Supplier(store_id=owner.store_id, name="Closing supplier")
+    category = ExpenseCategory(store_id=owner.store_id, name="Closing expense")
+    db.add_all([customer, supplier, category])
+    db.flush()
+    # Additional payment modes and both neighbouring dates must be excluded.
+    for moment, mode, amount in [(inside, "CASH", 30), (end, "CASH", 900),
+                                  (start - timedelta(seconds=1), "CASH", 900),
+                                  (inside, "UPI", 900), (inside, "CARD", 900)]:
+        db.add(CustomerPayment(store_id=owner.store_id, customer_id=customer.id,
+                               amount=amount, payment_mode=mode, payment_date=moment))
+        db.add(SupplierPayment(store_id=owner.store_id, supplier_id=supplier.id,
+                               amount=7 if amount == 30 else amount,
+                               payment_mode=mode, payment_date=moment))
+    for expense_day, mode, amount in [(day, "CASH", 5), (day, "CARD", 900),
+                                       (day - timedelta(days=1), "CASH", 900),
+                                       (day + timedelta(days=1), "CASH", 900)]:
+        db.add(Expense(store_id=owner.store_id, category_id=category.id,
+                       expense_date=expense_day, title="Closing test", amount=amount,
+                       payment_mode=mode))
+    for moment, mode, amount in [(inside, "CASH", 10), (end, "CASH", 900),
+                                  (start - timedelta(seconds=1), "CASH", 900),
+                                  (inside, "UPI", 900)]:
+        db.add(SaleReturn(store_id=owner.store_id, sale_id=bill.id,
+                          reason="Closing test refund", refund_method=mode,
+                          refund_amount=amount, created_at=moment))
+    other = Store(name="Other shop", code=uuid4().hex[:20])
+    db.add(other)
+    db.flush()
+    foreign = sale(shop, sale_date=inside)
+    foreign.store_id = other.id
+    db.commit()
+    purchase_service = PurchaseService(db)
+    draft = purchase_service.quick_purchase(QuickPurchaseCreate(
+        supplier_id=supplier.id, purchase_date=day, payment_mode="CASH", amount_paid=11,
+        items=[{"product_variant_id": shop[3][0].id, "quantity": 2, "purchase_cost": 10}],
+    ), owner, str(uuid4()))
+    purchase_service.confirm(draft.id, owner)
+    summary = service.closing_preview(owner, day, Decimal(100))
+    assert summary.cash_sales == 80
+    assert summary.customer_cash_payments == 30
+    assert summary.supplier_cash_payments == 18
+    assert summary.cash_refunds == 10
+    assert summary.cash_expenses == 5
+    assert summary.expected_cash == 177  # 100 + 80 + 30 - 18 - 10 - 5
+    assert all(summary.payment_totals[mode] == 20 for mode in ["UPI", "CARD", "BANK", "CREDIT"])
+    payload = DayClosingCreate(business_date=day, opening_cash=100, actual_cash=177)
+    closing = service.submit_closing(payload, owner, "closing-components")
+    assert service.submit_closing(payload, owner, "closing-retry").id == closing.id
+    assert closing.difference == 0
+    assert service.approve_closing(closing.id, owner, "approval").status == "APPROVED"
+    assert service.approve_closing(closing.id, owner, "approval-retry").id == closing.id
+    assert service.submit_closing(payload, owner, "approved-retry").id == closing.id
+    actions = [entry.action for entry in service.audit_log(owner).items]
+    assert actions.count("DAY_CLOSING_SUBMITTED") == 1
+    assert actions.count("DAY_CLOSING_APPROVED") == 1
+    assert service.closings(User(store_id=other.id, role=UserRole.OWNER)) == []
