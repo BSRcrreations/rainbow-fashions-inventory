@@ -11,3 +11,11 @@ describe("global new sale shortcut", () => {
     expect(source).toContain('data-testid="new-sale-shortcut"');
   });
 });
+
+describe("shortcut placement", () => {
+  it("keeps New Sale in the header without covering page controls", () => {
+    const shortcut = source.slice(source.indexOf('{showNewSaleShortcut ?'), source.indexOf('data-testid="new-sale-shortcut"'));
+    expect(shortcut).not.toContain('fixed');
+    expect(source.indexOf('{showNewSaleShortcut ?')).toBeLessThan(source.indexOf('</header>'));
+  });
+});
