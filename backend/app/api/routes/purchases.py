@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from app.core.payment_policy import require_routine_payment, require_purchase_payment
+
 from uuid import UUID
 
 from pathlib import Path
@@ -66,11 +68,13 @@ def create_purchase_from_document(payload: PurchaseFromDocumentCreate, db: Sessi
 
 @router.post("/quick", response_model=PurchaseRead, status_code=201)
 def create_quick_purchase(payload: QuickPurchaseCreate, request: Request, db: Session = Depends(get_db), current_user: User = Depends(require_purchase_staff)):
+    require_routine_payment(payload.payment_mode)
     return PurchaseService(db).quick_purchase(payload, current_user, request.headers.get("Idempotency-Key", ""))
 
 
 @router.put("/{purchase_id}/quick", response_model=PurchaseRead)
 def update_quick_purchase(purchase_id: UUID, payload: QuickPurchaseCreate, request: Request, db: Session = Depends(get_db), current_user: User = Depends(require_purchase_staff)):
+    require_routine_payment(payload.payment_mode)
     return PurchaseService(db).quick_purchase(payload, current_user, request.headers.get("Idempotency-Key", ""), purchase_id)
 
 
@@ -113,6 +117,8 @@ def get_purchase_document_preview(purchase_id: UUID, db: Session = Depends(get_d
 
 @router.patch("/{purchase_id}", response_model=PurchaseRead)
 def patch_purchase(purchase_id: UUID, payload: PurchasePatch, db: Session = Depends(get_db), current_user: User = Depends(require_purchase_staff)) -> PurchaseRead:
+    original = PurchaseService(db).get(purchase_id, current_user)
+    require_purchase_payment(payload, original)
     return PurchaseService(db).patch(purchase_id, payload, current_user)
 
 
@@ -162,9 +168,14 @@ def confirm_purchase(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_purchase_staff),
 ):
+    original = PurchaseService(db).get(purchase_id, current_user)
+    if original.status.value != "CONFIRMED" and original.amount_paid > 0:
+        require_routine_payment(original.payment_mode)
     return PurchaseService(db).confirm(purchase_id, current_user)
 
 
 @router.put("/{purchase_id}/draft", response_model=PurchaseRead)
 def save_complete_draft(purchase_id: UUID, payload: PurchaseDraftSave, request: Request, db: Session = Depends(get_db), current_user: User = Depends(require_purchase_staff)):
+    original = PurchaseService(db).get(purchase_id, current_user)
+    require_purchase_payment(payload.header, original)
     return PurchaseService(db).save_complete_draft(purchase_id, payload, current_user, request.headers.get("Idempotency-Key"))

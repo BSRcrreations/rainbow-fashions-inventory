@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Banknote, Boxes, CalendarDays, CreditCard, IndianRupee, Landmark, Package, ReceiptText, ShoppingBag, Smartphone, TrendingUp, WalletCards } from "lucide-react";
+import { AlertTriangle, Banknote, Boxes, CalendarDays, IndianRupee, Package, ReceiptText, ShoppingBag, Smartphone, TrendingUp, WalletCards } from "lucide-react";
 import { api } from "../api/client";
 import EmptyState from "../components/EmptyState";
 import ErrorState from "../components/ErrorState";
@@ -44,13 +44,11 @@ export default function SalesDashboardPage() {
         <SummaryTile prominent label="Items sold today" value={shopQuery.data?.today_units_sold ?? "—"} icon={ShoppingBag} />
         <SummaryTile prominent tone={Number(shopQuery.data?.today_expenses ?? 0) ? "warning" : "default"} label="Expenses today" value={money(shopQuery.data?.today_expenses ?? 0)} icon={Banknote} />
       </div></section>
-      <section className="ds-surface p-5"><div className="mb-4"><h2 className="text-lg font-extrabold">Payments received</h2><p className="mt-1 text-sm text-muted">Collection for {periodNames[preset].toLowerCase()}; credit is shown separately.</p></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <section className="ds-surface p-5"><div className="mb-4"><h2 className="text-lg font-extrabold">Payments received</h2><p className="mt-1 text-sm text-muted">Collection for {periodNames[preset].toLowerCase()}; historical methods remain available below.</p></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <SummaryTile label="Cash" value={money(data.collection?.cash ?? 0)} icon={Banknote} />
         <SummaryTile label="UPI" value={money(data.collection?.upi ?? 0)} icon={Smartphone} />
-        <SummaryTile label="Card" value={money(data.collection?.card ?? 0)} icon={CreditCard} />
-        <SummaryTile label="Bank" value={money(data.collection?.bank ?? 0)} icon={Landmark} />
         <SummaryTile tone="accent" label="Total collection" value={money(data.collection?.total ?? data.selected.sales)} icon={WalletCards} />
-      </div>{Number(data.collection?.credit ?? 0) ? <div className="status-panel-warning mt-4">Credit sales in this period: <strong>{money(data.collection?.credit ?? 0)}</strong></div> : null}</section>
+      </div><details className="mt-4"><summary className="cursor-pointer py-3 font-semibold">Historical payment summary</summary><p>Card {money(data.collection?.card ?? 0)} · Bank {money(data.collection?.bank ?? 0)} · Other {money(data.collection?.other ?? 0)} · Unpaid credit sales {money(data.collection?.credit ?? 0)}</p><p className="mt-1 text-sm text-muted">Total collection includes paid historical methods. Unpaid credit remains in customer receivables.</p></details></section>
       {shopQuery.error ? <ErrorState message="Shop balances could not be loaded. Refresh to try again." /> : null}
       <section><div className="mb-3"><h2 className="text-lg font-extrabold">Stock and accounts</h2><p className="text-sm text-muted">Actionable shop health, without technical detail.</p></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <SummaryTile tone={shopQuery.data?.low_stock_count ? "warning" : "success"} label="Low stock sizes" value={shopQuery.data?.low_stock_count ?? "—"} icon={AlertTriangle} />

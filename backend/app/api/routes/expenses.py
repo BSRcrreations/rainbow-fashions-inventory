@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from app.core.payment_policy import require_routine_payment, require_payment_change
+
 from datetime import date
 from typing import Optional
 from uuid import UUID
@@ -45,6 +47,7 @@ def list_expenses(start_date: Optional[date] = None, end_date: Optional[date] = 
 
 @router.post("", response_model=ExpenseRead, status_code=status.HTTP_201_CREATED)
 def create_expense(payload: ExpenseCreate, db: Session = Depends(get_db), current_user: User = Depends(require_accountant)):
+    require_routine_payment(payload.payment_mode)
     return ExpenseService(db).create_expense(payload, current_user)
 
 
@@ -55,6 +58,7 @@ def get_expense(expense_id: UUID, db: Session = Depends(get_db), current_user: U
 
 @router.put("/{expense_id}", response_model=ExpenseRead)
 def update_expense(expense_id: UUID, payload: ExpenseUpdate, db: Session = Depends(get_db), current_user: User = Depends(require_accountant)):
+    require_payment_change(payload.payment_mode, ExpenseService(db).get_expense(expense_id, current_user).payment_mode)
     return ExpenseService(db).update_expense(expense_id, payload, current_user)
 
 

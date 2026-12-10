@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from app.core.payment_policy import require_routine_payment, require_refund_payment, require_payment_change
+
 from datetime import date
 from typing import Literal, Optional, Union
 from uuid import UUID
@@ -114,6 +116,7 @@ def create_sale(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_cashier),
 ):
+    require_routine_payment(payload.payment_mode)
     return SaleService(db).create(payload, current_user, request.state.request_id, idempotency_key)
 
 
@@ -124,6 +127,7 @@ def get_sale(sale_id: UUID, db: Session = Depends(get_db), current_user: User = 
 
 @router.patch("/{sale_id}", response_model=SaleRead)
 def update_sale(sale_id: UUID, payload: SaleUpdate, db: Session = Depends(get_db), current_user: User = Depends(require_manager_or_owner)):
+    require_payment_change(payload.payment_mode, SaleService(db).get(sale_id, current_user).payment_mode)
     return SaleService(db).update(sale_id, payload, current_user)
 
 
@@ -134,11 +138,15 @@ def void_sale(sale_id: UUID, payload: SaleVoidRequest, db: Session = Depends(get
 
 @router.post("/{sale_id}/returns", response_model=SaleReturnRead, status_code=status.HTTP_201_CREATED)
 def create_sale_return(sale_id: UUID, payload: SaleReturnCreate, request: Request, db: Session = Depends(get_db), current_user: User = Depends(require_cashier)):
+    original = SaleService(db).get(sale_id, current_user)
+    require_refund_payment(payload.refund_method or original.payment_mode, original.payment_mode, current_user)
     return SaleService(db).create_return(sale_id, payload, current_user, request.headers.get("Idempotency-Key"))
 
 
 @router.post("/{sale_id}/exchange", response_model=SaleExchangeRead)
 def exchange_sale(sale_id: UUID, payload: SaleExchangeCreate, request: Request, db: Session = Depends(get_db), current_user: User = Depends(require_cashier)):
+    original = SaleService(db).get(sale_id, current_user)
+    require_refund_payment(payload.payment_mode or original.payment_mode, original.payment_mode, current_user)
     return SaleService(db).exchange(sale_id, payload, current_user, request.headers.get("Idempotency-Key", ""))
 
 

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from app.core.payment_policy import require_routine_payment
+
 from typing import Optional
 from uuid import UUID
 
@@ -46,6 +48,7 @@ def delete_supplier(supplier_id: UUID, db: Session = Depends(get_db), current_us
 
 @router.post("/{supplier_id}/payments", response_model=SupplierDetailRead, status_code=status.HTTP_201_CREATED)
 def add_supplier_payment(supplier_id: UUID, payload: SupplierPaymentCreate, db: Session = Depends(get_db), current_user: User = Depends(require_accountant)):
+    require_routine_payment(payload.payment_mode)
     return SupplierService(db).add_payment(supplier_id, payload, current_user)
 
 
