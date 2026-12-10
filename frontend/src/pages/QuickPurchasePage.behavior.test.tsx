@@ -10,7 +10,7 @@ import { api } from "../api/client";
 vi.mock("../hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "purchase-user", store_id: "purchase-shop" } }) }));
 vi.mock("../hooks/useDraftAttachment", () => ({ useDraftAttachment: () => ({ file: null, busy: false, error: "", select: vi.fn() }) }));
 vi.mock("../api/client", () => ({ api: { get: vi.fn(), post: vi.fn(), put: vi.fn() } }));
-vi.mock("../components/VariantPicker", () => ({ default: ({ onSelect }: { onSelect: (product: unknown, variant: unknown) => void }) => <button onClick={() => onSelect({ product_id: "p1", name: "Demo Leggings" }, { variant_id: "m", size: "M", color: "Black", selling_price: "20" })}>Choose M</button> }));
+vi.mock("../components/VariantPicker", () => ({ default: ({ onSelect }: { onSelect: (product: unknown, variant: unknown) => void }) => <button onClick={() => onSelect({ product_id: "p1", name: "Demo Leggings", variants: [] }, { variant_id: "m", size: "M", color: "Black", selling_price: "20" })}>Choose M</button> }));
 afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks(); });
 function renderPurchase() {
   return render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><QuickEntryPage purchase /></QueryClientProvider></MemoryRouter>);
